@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Relogin",
+  "version": "0.1.0",
+  "version_name": "Relogin 0.1.0",
+  "description": "Re-authorize existing SUB2API OpenAI OAuth error accounts.",
+  "permissions": [
+    "sidePanel",
+    "tabs",
+    "webNavigation",
+    "webRequest",
+    "debugger",
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://auth0.openai.com/*",
+        "https://auth.openai.com/*",
+        "https://accounts.openai.com/*"
+      ],
+      "js": [
+        "content/activation-utils.js",
+        "content/utils.js",
+        "content/operation-delay.js",
+        "content/auth-page-recovery.js",
+        "content/signup-page.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://mail.qq.com/*",
+        "https://wx.mail.qq.com/*"
+      ],
+      "js": [
+        "content/activation-utils.js",
+        "content/utils.js",
+        "content/qq-mail.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Relogin"
+  }
+}

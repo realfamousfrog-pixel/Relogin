@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relogin</title>
+  <link rel="stylesheet" href="./sidepanel.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">Relogin</div>
+      <div class="toolbar">
+        <button id="btn-query" type="button">查询错误账号</button>
+        <button id="btn-start" type="button" class="primary">自动</button>
+        <button id="btn-stop" type="button" disabled>停止</button>
+        <button id="btn-save" type="button">保存</button>
+      </div>
+    </header>
+    <section id="settings-card" class="card"></section>
+    <section id="queue-card" class="card"></section>
+    <section id="flow-card" class="card"></section>
+    <section id="log-card" class="card"></section>
+  </main>
+  <script src="../shared/settings-schema.js"></script>
+  <script src="../shared/account-email.js"></script>
+  <script src="../shared/records.js"></script>
+  <script src="../shared/errors.js"></script>
+  <script src="../shared/sub2api-models.js"></script>
+  <script src="./sidepanel.js"></script>
+</body>
+</html>

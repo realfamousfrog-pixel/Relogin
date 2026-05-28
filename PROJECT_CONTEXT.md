@@ -9,7 +9,8 @@
 ## 当前状态
 
 - Git 仓库已初始化。
-- 当前尚未实现插件代码。
+- 已完成 Chrome MV3 插件基础脚手架与 Node smoke 测试。
+- 已创建 manifest、background service worker 入口、sidepanel 初始 UI 入口与 npm 测试命令。
 - 已通过 Superpowers brainstorming 确认设计方向：独立插件，UI 风格保持 FlowPilot，功能聚焦 SUB2API 错误账号重授权。
 
 ## 已确认设计事实
@@ -26,4 +27,4 @@
 
 | 工作包名称 | 当前状态 | 过程文档 | plan 任务是否已完成 |
 | --- | --- | --- | --- |
-| SUB2API 错误账号重授权插件 | 活动中 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
+| SUB2API 错误账号重授权插件 | 活动中，Task 1 脚手架已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |

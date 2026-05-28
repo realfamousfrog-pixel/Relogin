@@ -64,7 +64,7 @@
 - Create: `sidepanel/sidepanel.js`
 - Create: `tests/smoke.test.js`
 
-- [ ] **Step 1: Write the failing smoke test**
+- [x] **Step 1: Write the failing smoke test**
 
 Create `tests/smoke.test.js`:
 
@@ -77,7 +77,7 @@ test('test harness runs', () => {
 });
 ```
 
-- [ ] **Step 2: Add package scripts**
+- [x] **Step 2: Add package scripts**
 
 Create `package.json`:
 
@@ -95,13 +95,13 @@ Create `package.json`:
 }
 ```
 
-- [ ] **Step 3: Run smoke test**
+- [x] **Step 3: Run smoke test**
 
 Run: `npm test`
 
 Expected: `# pass 1` and exit code `0`.
 
-- [ ] **Step 4: Create MV3 manifest**
+- [x] **Step 4: Create MV3 manifest**
 
 Create `manifest.json`:
 
@@ -167,7 +167,7 @@ Create `manifest.json`:
 }
 ```
 
-- [ ] **Step 5: Create background entry**
+- [x] **Step 5: Create background entry**
 
 Create `background/service-worker.js`:
 
@@ -211,7 +211,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 ```
 
-- [ ] **Step 6: Create sidepanel shell**
+- [x] **Step 6: Create sidepanel shell**
 
 Create `sidepanel/sidepanel.html`:
 
@@ -250,7 +250,7 @@ Create `sidepanel/sidepanel.html`:
 </html>
 ```
 
-- [ ] **Step 7: Create initial CSS**
+- [x] **Step 7: Create initial CSS**
 
 Create `sidepanel/sidepanel.css`:
 
@@ -333,7 +333,7 @@ button:disabled {
 }
 ```
 
-- [ ] **Step 8: Create initial sidepanel script**
+- [x] **Step 8: Create initial sidepanel script**
 
 Create `sidepanel/sidepanel.js`:
 
@@ -410,7 +410,7 @@ Run: `npm test`
 
 Expected: smoke test passes.
 
-- [ ] **Step 10: Commit scaffold**
+- [x] **Step 10: Commit scaffold**
 
 ```powershell
 git add -- package.json manifest.json background sidepanel shared tests
