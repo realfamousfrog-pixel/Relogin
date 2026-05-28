@@ -17,13 +17,17 @@
   function renderSettings() {
     $('settings-card').innerHTML = `
       <h2>SUB2API 设置</h2>
-      <label>SUB2 地址 <input id="sub2api-url" value="${state.settings?.sub2apiUrl || ''}" placeholder="https://sub2.example.com"></label>
-      <label>管理员邮箱 <input id="sub2api-email" value="${state.settings?.sub2apiEmail || ''}" placeholder="admin@example.com"></label>
-      <label>管理员密码 <input id="sub2api-password" type="password" value="${state.settings?.sub2apiPassword || ''}"></label>
-      <label>默认代理 <input id="sub2api-proxy" value="${state.settings?.sub2apiDefaultProxyName || ''}" placeholder="留空则不使用代理"></label>
+      <label>SUB2 地址 <input id="sub2api-url" placeholder="https://sub2.example.com"></label>
+      <label>管理员邮箱 <input id="sub2api-email" placeholder="admin@example.com"></label>
+      <label>管理员密码 <input id="sub2api-password" type="password"></label>
+      <label>默认代理 <input id="sub2api-proxy" placeholder="留空则不使用代理"></label>
       <h2>QQ 邮箱设置</h2>
       <button id="btn-open-qq" type="button">打开 / 登录 QQ 邮箱</button>
     `;
+    $('sub2api-url').value = state.settings?.sub2apiUrl || '';
+    $('sub2api-email').value = state.settings?.sub2apiEmail || '';
+    $('sub2api-password').value = state.settings?.sub2apiPassword || '';
+    $('sub2api-proxy').value = state.settings?.sub2apiDefaultProxyName || '';
     $('btn-open-qq').addEventListener('click', () => send('OPEN_QQ_MAIL'));
   }
 
