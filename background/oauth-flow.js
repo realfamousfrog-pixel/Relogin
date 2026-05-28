@@ -194,13 +194,22 @@
           return;
         }
 
+        let parsed;
+        try {
+          parsed = new URL(rawUrl);
+        } catch (_error) {
+          return;
+        }
+
+        if (!['localhost', '127.0.0.1'].includes(parsed.hostname) || parsed.pathname !== CALLBACK_PATH) {
+          return;
+        }
+
         try {
           const callback = validateCallbackState(parseLocalhostCallback(rawUrl), expectedState);
           finish(resolve, callback);
         } catch (error) {
-          if (/localhost|127\.0\.0\.1|\/auth\/callback|state 与当前授权会话不一致/.test(error.message || '')) {
-            finish(reject, error);
-          }
+          finish(reject, error);
         }
       }
 

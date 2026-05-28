@@ -159,6 +159,9 @@ test('default confirmOAuthAndWaitCallback clicks consent and resolves localhost 
             height: 40,
           },
         });
+        onUpdated.emit(tabId, { url: 'https://auth.openai.com/oauth/authorize' }, {
+          url: 'https://auth.openai.com/oauth/authorize',
+        });
         setTimeout(() => {
           onBeforeNavigate.emit({
             tabId,
