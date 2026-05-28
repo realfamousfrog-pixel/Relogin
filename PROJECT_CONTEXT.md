@@ -11,9 +11,9 @@
 - Git 仓库已初始化。
 - 已完成 Chrome MV3 插件基础脚手架与 Node smoke 测试。
 - 已创建 manifest、background service worker 入口、sidepanel 初始 UI 入口与 npm 测试命令。
-- 已补齐 Task 1 计划脚本的最小可加载占位模块，service worker、sidepanel 与 content script 引用不再缺失。
+- 已将 Task 1 的 shared 占位模块替换为完整共享纯模块，覆盖设置 schema、账号邮箱推断、记录规范化、错误归一化与 SUB2API 模型规范化。
 - sidepanel 设置表单已改为通过 DOM API 写入输入值，避免把设置内容直接插入 HTML attribute。
-- smoke 测试已覆盖 manifest JSON 解析，以及 manifest、service worker、sidepanel 引用的本地脚本存在性。
+- smoke 测试已覆盖 manifest JSON 解析，以及 manifest、service worker、sidepanel 引用的本地脚本存在性；shared 模块已补齐 Node 单元测试。
 - 已通过 Superpowers brainstorming 确认设计方向：独立插件，UI 风格保持 FlowPilot，功能聚焦 SUB2API 错误账号重授权。
 
 ## 已确认设计事实
