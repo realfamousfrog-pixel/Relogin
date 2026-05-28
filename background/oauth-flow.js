@@ -76,26 +76,61 @@
     return /Receiving end does not exist|Could not establish connection|No listener|message channel closed/i.test(message);
   }
 
-  function sendMessageOnce(chromeApi, tabId, message) {
+  function isRetryableMessageError(error) {
+    return isMissingListenerError(error) || Boolean(error && error.code === 'RESPONSE_TIMEOUT');
+  }
+
+  function createResponseTimeoutError(responseTimeoutMs) {
+    const error = new Error(`内容脚本响应超时：${responseTimeoutMs}ms`);
+
+    error.code = 'RESPONSE_TIMEOUT';
+    return error;
+  }
+
+  function sendMessageOnce(chromeApi, tabId, message, options = {}) {
+    const responseTimeoutMs = options.responseTimeoutMs || DEFAULT_SEND_TIMEOUT_MS;
+
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        reject(createResponseTimeoutError(responseTimeoutMs));
+      }, responseTimeoutMs);
+
+      const finish = (callback) => (value) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        clearTimeout(timer);
+        callback(value);
+      };
+      const resolveOnce = finish(resolve);
+      const rejectOnce = finish(reject);
+
       try {
         chromeApi.tabs.sendMessage(tabId, message, (response) => {
           const lastError = createErrorFromLastError(getLastError(chromeApi));
 
           if (lastError) {
-            reject(lastError);
+            rejectOnce(lastError);
             return;
           }
 
           if (response && response.error) {
-            reject(new Error(response.error));
+            rejectOnce(new Error(response.error));
             return;
           }
 
-          resolve(response);
+          resolveOnce(response);
         });
       } catch (error) {
-        reject(error);
+        rejectOnce(error);
       }
     });
   }
@@ -108,9 +143,9 @@
 
     while (Date.now() - startedAt <= timeoutMs) {
       try {
-        return await sendMessageOnce(chromeApi, tabId, message);
+        return await sendMessageOnce(chromeApi, tabId, message, options);
       } catch (error) {
-        if (!isMissingListenerError(error)) {
+        if (!isRetryableMessageError(error)) {
           throw error;
         }
 
@@ -157,7 +192,7 @@
       return tab && tab.id;
     }
 
-    async function loginAndReachVerification(tabId, accountEmail, visibleStep = 3) {
+    async function loginAndReachVerification(tabId, accountEmail, visibleStep = 7) {
       const chromeApi = getChrome(deps);
 
       addLog('正在提交 OpenAI 登录邮箱。');
@@ -180,19 +215,19 @@
       );
     }
 
-    async function submitLoginCode(tabId, code, visibleStep = 4) {
+    async function submitLoginCode(tabId, code, visibleStep = 8) {
       const chromeApi = getChrome(deps);
 
       await sendMessageWithRetry(
         chromeApi,
         tabId,
         {
-          type: 'EXECUTE_NODE',
-          nodeId: 'fetch-login-code',
+          type: 'FILL_CODE',
+          step: visibleStep,
           source: 'background',
           payload: {
             code,
-            visibleStep,
+            purpose: 'login',
           },
         },
         deps.sendMessageRetry,

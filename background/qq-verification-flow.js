@@ -33,26 +33,68 @@
     return /Receiving end does not exist|Could not establish connection|No listener|message channel closed/i.test(message);
   }
 
-  function sendMessageOnce(chromeApi, tabId, message) {
+  function isRetryableMessageError(error) {
+    return isMissingListenerError(error) || Boolean(error && error.code === 'RESPONSE_TIMEOUT');
+  }
+
+  function createResponseTimeoutError(responseTimeoutMs) {
+    const error = new Error(`内容脚本响应超时：${responseTimeoutMs}ms`);
+
+    error.code = 'RESPONSE_TIMEOUT';
+    return error;
+  }
+
+  function sendMessageOnce(chromeApi, tabId, message, options = {}) {
+    const responseTimeoutMs = options.responseTimeoutMs || DEFAULT_SEND_TIMEOUT_MS;
+    const sendOptions = options.sendOptions;
+
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        reject(createResponseTimeoutError(responseTimeoutMs));
+      }, responseTimeoutMs);
+
+      const finish = (callback) => (value) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        clearTimeout(timer);
+        callback(value);
+      };
+      const resolveOnce = finish(resolve);
+      const rejectOnce = finish(reject);
+
       try {
-        chromeApi.tabs.sendMessage(tabId, message, (response) => {
+        const callback = (response) => {
           const lastError = createErrorFromLastError(getLastError(chromeApi));
 
           if (lastError) {
-            reject(lastError);
+            rejectOnce(lastError);
             return;
           }
 
           if (response && response.error) {
-            reject(new Error(response.error));
+            rejectOnce(new Error(response.error));
             return;
           }
 
-          resolve(response);
-        });
+          resolveOnce(response);
+        };
+
+        if (sendOptions) {
+          chromeApi.tabs.sendMessage(tabId, message, sendOptions, callback);
+        } else {
+          chromeApi.tabs.sendMessage(tabId, message, callback);
+        }
       } catch (error) {
-        reject(error);
+        rejectOnce(error);
       }
     });
   }
@@ -65,9 +107,9 @@
 
     while (Date.now() - startedAt <= timeoutMs) {
       try {
-        return await sendMessageOnce(chromeApi, tabId, message);
+        return await sendMessageOnce(chromeApi, tabId, message, options);
       } catch (error) {
-        if (!isMissingListenerError(error)) {
+        if (!isRetryableMessageError(error)) {
           throw error;
         }
 
@@ -127,6 +169,7 @@
       const visibleStep = options.visibleStep || options.step || 4;
       const maxAttempts = options.maxAttempts || 20;
       const intervalMs = options.intervalMs || 3000;
+      const responseTimeoutMs = options.responseTimeoutMs || maxAttempts * intervalMs + 10000;
       const excludeCodes = Array.isArray(options.excludeCodes) ? options.excludeCodes : [];
 
       addLog('正在从 QQ 邮箱轮询 OpenAI 登录验证码。');
@@ -151,8 +194,16 @@
             excludeCodes,
           },
         },
-        deps.sendMessageRetry,
+        {
+          ...(deps.sendMessageRetry || {}),
+          responseTimeoutMs,
+          sendOptions: { frameId: 0 },
+        },
       );
+
+      if (response && response.ok === false && response.reason === 'wrong-frame') {
+        throw new Error('QQ 邮箱验证码轮询发送到了错误 frame，应指定顶层 frameId: 0。');
+      }
 
       if (!response || !response.code) {
         throw new Error('QQ 邮箱未返回验证码。');
