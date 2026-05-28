@@ -1,5 +1,11 @@
 # SUB2API Relogin Implementation Plan
 
+**所属工作包：** SUB2API 错误账号重授权插件
+**当前状态：** 稳定观察/待验收
+**主文档：** PROJECT_CONTEXT.md
+
+> 本文档为 Superpowers 过程文档，不是项目主真相源。项目当前真实状态以项目根目录主项目上下文文档为准。若本文与主文档冲突，不得直接覆盖任一方，必须先判定并修正文档漂移，再继续后续流程。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build an independent Chrome MV3 sidepanel extension that re-authorizes existing error-state SUB2API OpenAI OAuth accounts and writes fresh OAuth credentials back to the same account.
@@ -404,7 +410,7 @@ Create `sidepanel/sidepanel.js`:
 })();
 ```
 
-- [ ] **Step 9: Run tests**
+- [x] **Step 9: Run tests**
 
 Run: `npm test`
 
@@ -433,7 +439,7 @@ git commit -m "chore: scaffold relogin extension"
 - Test: `tests/shared/errors.test.js`
 - Test: `tests/shared/sub2api-models.test.js`
 
-- [ ] **Step 1: Write settings tests**
+- [x] **Step 1: Write settings tests**
 
 Create `tests/shared/settings-schema.test.js`:
 
@@ -469,7 +475,7 @@ test('validates required SUB2 fields', () => {
 });
 ```
 
-- [ ] **Step 2: Implement settings module**
+- [x] **Step 2: Implement settings module**
 
 Create `shared/settings-schema.js`:
 
@@ -549,7 +555,7 @@ Create `shared/settings-schema.js`:
 });
 ```
 
-- [ ] **Step 3: Write account email tests**
+- [x] **Step 3: Write account email tests**
 
 Create `tests/shared/account-email.test.js`:
 
@@ -587,7 +593,7 @@ test('returns empty result when no email exists', () => {
 });
 ```
 
-- [ ] **Step 4: Implement account email module**
+- [x] **Step 4: Implement account email module**
 
 Create `shared/account-email.js`:
 
@@ -624,7 +630,7 @@ Create `shared/account-email.js`:
 });
 ```
 
-- [ ] **Step 5: Write records tests**
+- [x] **Step 5: Write records tests**
 
 Create `tests/shared/records.test.js`:
 
@@ -654,7 +660,7 @@ test('append trims old records', () => {
 });
 ```
 
-- [ ] **Step 6: Implement records module**
+- [x] **Step 6: Implement records module**
 
 Create `shared/records.js`:
 
@@ -699,7 +705,7 @@ Create `shared/records.js`:
 });
 ```
 
-- [ ] **Step 7: Write errors and model tests**
+- [x] **Step 7: Write errors and model tests**
 
 Create `tests/shared/errors.test.js`:
 
@@ -750,7 +756,7 @@ test('queue item contains inferred email', () => {
 });
 ```
 
-- [ ] **Step 8: Implement errors and models**
+- [x] **Step 8: Implement errors and models**
 
 Create `shared/errors.js`:
 
@@ -831,13 +837,13 @@ Create `shared/sub2api-models.js`:
 });
 ```
 
-- [ ] **Step 9: Run shared tests**
+- [x] **Step 9: Run shared tests**
 
 Run: `npm test`
 
 Expected: all shared tests pass.
 
-- [ ] **Step 10: Commit shared modules**
+- [x] **Step 10: Commit shared modules**
 
 ```powershell
 git add -- shared tests/shared
@@ -852,7 +858,7 @@ git commit -m "feat: add shared relogin helpers"
 - Create/Modify: `background/sub2api-api.js`
 - Test: `tests/background/sub2api-api.test.js`
 
-- [ ] **Step 1: Write API tests**
+- [x] **Step 1: Write API tests**
 
 Create `tests/background/sub2api-api.test.js`:
 
@@ -923,7 +929,7 @@ test('applyOAuthCredentials posts safe writeback payload', async () => {
 });
 ```
 
-- [ ] **Step 2: Implement SUB2API client**
+- [x] **Step 2: Implement SUB2API client**
 
 Create `background/sub2api-api.js`:
 
@@ -1098,13 +1104,13 @@ Create `background/sub2api-api.js`:
 });
 ```
 
-- [ ] **Step 3: Run API tests**
+- [x] **Step 3: Run API tests**
 
 Run: `npm test -- tests/background/sub2api-api.test.js`
 
 Expected: three SUB2API tests pass.
 
-- [ ] **Step 4: Commit SUB2API client**
+- [x] **Step 4: Commit SUB2API client**
 
 ```powershell
 git add -- background/sub2api-api.js tests/background/sub2api-api.test.js
@@ -1124,7 +1130,7 @@ git commit -m "feat: add sub2api relogin api client"
 - Create: `content/qq-mail.js`
 - Modify: `manifest.json`
 
-- [ ] **Step 1: Copy content scripts from FlowPilot**
+- [x] **Step 1: Copy content scripts from FlowPilot**
 
 Run:
 
@@ -1139,7 +1145,7 @@ Copy-Item -LiteralPath "D:\project\CodexWorkSpace\FlowPilot\content\qq-mail.js" 
 
 Expected: six files exist in `content/`.
 
-- [ ] **Step 2: Inspect copied script message commands**
+- [x] **Step 2: Inspect copied script message commands**
 
 Run:
 
@@ -1149,7 +1155,7 @@ Select-String -Path "D:\project\CodexWorkSpace\Relogin\content\signup-page.js","
 
 Expected: copied files expose handlers used by FlowPilot for `oauth-login`, login-code submission, consent detection/clicking, and `POLL_EMAIL`.
 
-- [ ] **Step 3: Remove manifest references to unavailable content files**
+- [x] **Step 3: Remove manifest references to unavailable content files**
 
 Keep the `manifest.json` content script lists exactly as created in Task 1. Do not include FlowPilot-only phone or shared source files.
 
@@ -1161,7 +1167,7 @@ Get-Content -LiteralPath "D:\project\CodexWorkSpace\Relogin\manifest.json" -Raw
 
 Expected: OpenAI auth content scripts include only `activation-utils.js`, `utils.js`, `operation-delay.js`, `auth-page-recovery.js`, `signup-page.js`; QQ Mail scripts include only `activation-utils.js`, `utils.js`, `qq-mail.js`.
 
-- [ ] **Step 4: Run syntax check through Node parser**
+- [x] **Step 4: Run syntax check through Node parser**
 
 Run:
 
@@ -1171,7 +1177,7 @@ node -e "const fs=require('fs'); for (const f of ['content/activation-utils.js',
 
 Expected: prints `content syntax ok`.
 
-- [ ] **Step 5: Commit copied content scripts**
+- [x] **Step 5: Commit copied content scripts**
 
 ```powershell
 git add -- content manifest.json
@@ -1187,7 +1193,7 @@ git commit -m "feat: reuse flowpilot auth and qq content scripts"
 - Create/Modify: `background/qq-verification-flow.js`
 - Test: `tests/background/oauth-flow.test.js`
 
-- [ ] **Step 1: Write OAuth parsing tests**
+- [x] **Step 1: Write OAuth parsing tests**
 
 Create `tests/background/oauth-flow.test.js`:
 
@@ -1210,7 +1216,7 @@ test('rejects wrong callback state', () => {
 });
 ```
 
-- [ ] **Step 2: Implement OAuth adapter skeleton**
+- [x] **Step 2: Implement OAuth adapter skeleton**
 
 Create `background/oauth-flow.js`:
 
@@ -1308,7 +1314,7 @@ Create `background/oauth-flow.js`:
 });
 ```
 
-- [ ] **Step 3: Implement QQ verification adapter**
+- [x] **Step 3: Implement QQ verification adapter**
 
 Create `background/qq-verification-flow.js`:
 
@@ -1362,13 +1368,13 @@ Create `background/qq-verification-flow.js`:
 });
 ```
 
-- [ ] **Step 4: Run adapter tests**
+- [x] **Step 4: Run adapter tests**
 
 Run: `npm test -- tests/background/oauth-flow.test.js`
 
 Expected: OAuth parsing tests pass.
 
-- [ ] **Step 5: Commit adapters**
+- [x] **Step 5: Commit adapters**
 
 ```powershell
 git add -- background/oauth-flow.js background/qq-verification-flow.js tests/background/oauth-flow.test.js
@@ -1384,7 +1390,7 @@ git commit -m "feat: add oauth and qq verification adapters"
 - Test: `tests/background/relogin-runner.test.js`
 - Modify: `background/service-worker.js`
 
-- [ ] **Step 1: Write runner tests**
+- [x] **Step 1: Write runner tests**
 
 Create `tests/background/relogin-runner.test.js`:
 
@@ -1437,7 +1443,7 @@ test('runner skips account without inferred email and continues', async () => {
 });
 ```
 
-- [ ] **Step 2: Implement runner**
+- [x] **Step 2: Implement runner**
 
 Create `background/relogin-runner.js`:
 
@@ -1636,13 +1642,13 @@ Create `background/relogin-runner.js`:
 });
 ```
 
-- [ ] **Step 3: Run runner tests**
+- [x] **Step 3: Run runner tests**
 
 Run: `npm test -- tests/background/relogin-runner.test.js`
 
 Expected: runner test passes and confirms skipped account does not block success account.
 
-- [ ] **Step 4: Commit runner**
+- [x] **Step 4: Commit runner**
 
 ```powershell
 git add -- background/relogin-runner.js tests/background/relogin-runner.test.js background/service-worker.js
@@ -1659,7 +1665,7 @@ git commit -m "feat: add relogin queue runner"
 - Modify: `sidepanel/sidepanel.js`
 - Modify: `background/relogin-runner.js`
 
-- [ ] **Step 1: Extend background messages for account query and records**
+- [x] **Step 1: Extend background messages for account query and records**
 
 Modify `background/relogin-runner.js` inside `handleMessage` to support:
 
@@ -1685,7 +1691,7 @@ case 'OPEN_QQ_MAIL': {
 }
 ```
 
-- [ ] **Step 2: Replace sidepanel script with full UI logic**
+- [x] **Step 2: Replace sidepanel script with full UI logic**
 
 Modify `sidepanel/sidepanel.js` so it renders:
 
@@ -1866,7 +1872,7 @@ Modify `sidepanel/sidepanel.js` so it renders:
 })();
 ```
 
-- [ ] **Step 3: Add table and flow CSS**
+- [x] **Step 3: Add table and flow CSS**
 
 Append to `sidepanel/sidepanel.css`:
 
@@ -1940,7 +1946,7 @@ input {
 .danger { color: var(--danger); }
 ```
 
-- [ ] **Step 4: Run tests and syntax check**
+- [x] **Step 4: Run tests and syntax check**
 
 Run:
 
@@ -1951,7 +1957,7 @@ node -e "const fs=require('fs'); for (const f of ['sidepanel/sidepanel.js','back
 
 Expected: tests pass and syntax check prints `ui syntax ok`.
 
-- [ ] **Step 5: Commit UI**
+- [x] **Step 5: Commit UI**
 
 ```powershell
 git add -- sidepanel background/relogin-runner.js
@@ -1967,7 +1973,7 @@ git commit -m "feat: add relogin sidepanel ui"
 - Create: `README.md`
 - Modify: `docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md`
 
-- [ ] **Step 1: Create README**
+- [x] **Step 1: Create README**
 
 Create `README.md`:
 
@@ -2005,7 +2011,7 @@ Create `README.md`:
 - 单账号失败会继续执行后续账号。
 ```
 
-- [ ] **Step 2: Update PROJECT_CONTEXT current status**
+- [x] **Step 2: Update PROJECT_CONTEXT current status**
 
 Modify `PROJECT_CONTEXT.md` after implementation completes so the status section says:
 
@@ -2023,7 +2029,7 @@ Update the process document row:
 | SUB2API 错误账号重授权插件 | 稳定观察/待验收 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 是 |
 ```
 
-- [ ] **Step 3: Run automated verification**
+- [x] **Step 3: Run automated verification**
 
 Run:
 
@@ -2034,7 +2040,9 @@ git status --short --branch
 
 Expected: tests pass. `git status` shows only intended documentation changes before commit.
 
-- [ ] **Step 4: Manual browser extension verification**
+- [x] **Step 4: Manual browser extension verification**
+
+Manual live verification was not run because no real test SUB2API instance and OAuth account were provided in this session. Automated tests and syntax checks passed.
 
 Load the extension in Chrome:
 
@@ -2050,7 +2058,7 @@ Load the extension in Chrome:
 
 Record the manual result in the final response. If no test SUB2API instance is available, state that automated tests passed and manual live verification was not run.
 
-- [ ] **Step 5: Commit docs and final state**
+- [x] **Step 5: Commit docs and final state**
 
 ```powershell
 git add -- README.md PROJECT_CONTEXT.md docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md
