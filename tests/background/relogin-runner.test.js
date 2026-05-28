@@ -159,6 +159,79 @@ test('runSelectedAccounts skips accounts without email and completes selected ac
   assert.deepEqual(broadcasts.at(-1).payload.summary, summary);
 });
 
+test('runSelectedAccounts passes proxy and OAuth timeout settings and waits between accounts', async () => {
+  const calls = [];
+  const storage = createMemoryStorage({
+    'relogin.settings': {
+      sub2apiUrl: 'https://sub.example.com',
+      sub2apiEmail: 'admin@example.com',
+      sub2apiPassword: 'secret',
+      sub2apiDefaultProxyName: 'proxy-a',
+      accountIntervalSeconds: 2,
+      oauthTimeoutMinutes: 12,
+      qqMailTabId: 987,
+    },
+    'relogin.records': [],
+  });
+  const sub2api = {
+    async login() {
+      return { origin: 'https://sub.example.com', token: 'token-1' };
+    },
+    async generateOpenAiAuthUrl(_session, options) {
+      calls.push(['generate', options.proxyId]);
+      return {
+        oauthUrl: 'https://auth.example.com/oauth?state=state-1',
+        sub2apiSessionId: 'session-1',
+        sub2apiOAuthState: 'state-1',
+      };
+    },
+    async exchangeCode() {
+      return { access_token: 'access-1' };
+    },
+    async applyOAuthCredentials(input) {
+      calls.push(['apply', input.accountId]);
+    },
+  };
+  const oauthFlowFactory = () => ({
+    async openOAuthUrl() { return 123; },
+    async loginAndReachVerification() {},
+    async submitLoginCode() {},
+    async confirmOAuthAndWaitCallback(_tabId, options) {
+      calls.push(['confirm-timeout', options.timeoutMs]);
+      return { code: 'code-1', state: 'state-1' };
+    },
+  });
+  const qqVerificationFactory = () => ({
+    async pollLoginCode() { return '654321'; },
+  });
+  const runner = createReloginRunner({
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api,
+    oauthFlowFactory,
+    qqVerificationFactory,
+    sleep: async (ms) => calls.push(['sleep', ms]),
+  });
+
+  await runner.runSelectedAccounts({
+    accounts: [
+      { id: '1', name: 'one@example.com', selected: true },
+      { id: '2', name: 'two@example.com', selected: true },
+    ],
+  });
+
+  assert.deepEqual(calls, [
+    ['generate', 'proxy-a'],
+    ['confirm-timeout', 12 * 60 * 1000],
+    ['apply', '1'],
+    ['sleep', 2000],
+    ['generate', 'proxy-a'],
+    ['confirm-timeout', 12 * 60 * 1000],
+    ['apply', '2'],
+  ]);
+});
+
 test('runSelectedAccounts only processes explicitly selected accounts', async () => {
   const calls = [];
   const storage = createMemoryStorage({

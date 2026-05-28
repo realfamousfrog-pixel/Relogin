@@ -10,6 +10,7 @@
   const CALLBACK_PATH = '/auth/callback';
   const DEFAULT_SEND_TIMEOUT_MS = 8000;
   const DEFAULT_RETRY_INTERVAL_MS = 150;
+  const DEFAULT_CALLBACK_TIMEOUT_MS = 240000;
 
   function parseLocalhostCallback(rawUrl) {
     let url;
@@ -157,6 +158,162 @@
     throw new Error(`内容脚本未及时响应：${lastError ? lastError.message : '发送消息超时'}`);
   }
 
+  function addEventListener(event, listener) {
+    if (event && typeof event.addListener === 'function') {
+      event.addListener(listener);
+    }
+  }
+
+  function removeEventListener(event, listener) {
+    if (event && typeof event.removeListener === 'function') {
+      event.removeListener(listener);
+    }
+  }
+
+  function createCallbackWaiter(chromeApi, tabId, options = {}) {
+    const timeoutMs = Math.max(1, Number(options.timeoutMs) || DEFAULT_CALLBACK_TIMEOUT_MS);
+    const expectedState = options.expectedState || '';
+    let settled = false;
+    let timer = null;
+
+    let cleanup = function noop() {};
+
+    const promise = new Promise((resolve, reject) => {
+      function finish(callback, value) {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        cleanup();
+        callback(value);
+      }
+
+      function inspectUrl(rawUrl) {
+        if (!rawUrl) {
+          return;
+        }
+
+        try {
+          const callback = validateCallbackState(parseLocalhostCallback(rawUrl), expectedState);
+          finish(resolve, callback);
+        } catch (error) {
+          if (/localhost|127\.0\.0\.1|\/auth\/callback|state 与当前授权会话不一致/.test(error.message || '')) {
+            finish(reject, error);
+          }
+        }
+      }
+
+      const onBeforeNavigate = (details = {}) => {
+        if (details.tabId === tabId) {
+          inspectUrl(details.url);
+        }
+      };
+      const onCommitted = (details = {}) => {
+        if (details.tabId === tabId) {
+          inspectUrl(details.url);
+        }
+      };
+      const onUpdated = (updatedTabId, changeInfo = {}, tab = {}) => {
+        if (updatedTabId === tabId) {
+          inspectUrl(changeInfo.url || tab.url);
+        }
+      };
+
+      cleanup = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        removeEventListener(chromeApi.webNavigation && chromeApi.webNavigation.onBeforeNavigate, onBeforeNavigate);
+        removeEventListener(chromeApi.webNavigation && chromeApi.webNavigation.onCommitted, onCommitted);
+        removeEventListener(chromeApi.tabs && chromeApi.tabs.onUpdated, onUpdated);
+      };
+
+      addEventListener(chromeApi.webNavigation && chromeApi.webNavigation.onBeforeNavigate, onBeforeNavigate);
+      addEventListener(chromeApi.webNavigation && chromeApi.webNavigation.onCommitted, onCommitted);
+      addEventListener(chromeApi.tabs && chromeApi.tabs.onUpdated, onUpdated);
+
+      timer = setTimeout(() => {
+        finish(reject, new Error(`${Math.round(timeoutMs / 1000)} 秒内未捕获到 localhost OAuth 回调。`));
+      }, timeoutMs);
+    });
+
+    return { promise, cleanup: () => cleanup() };
+  }
+
+  function normalizeRect(rect = {}) {
+    const left = Number(rect.left ?? rect.x);
+    const top = Number(rect.top ?? rect.y);
+    const width = Number(rect.width);
+    const height = Number(rect.height);
+
+    if (![left, top, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+      return null;
+    }
+
+    return {
+      x: left + width / 2,
+      y: top + height / 2,
+    };
+  }
+
+  async function debuggerCall(chromeApi, method, ...args) {
+    return new Promise((resolve, reject) => {
+      try {
+        chromeApi.debugger[method](...args, (result) => {
+          const lastError = createErrorFromLastError(getLastError(chromeApi));
+
+          if (lastError) {
+            reject(lastError);
+            return;
+          }
+
+          resolve(result);
+        });
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async function clickWithDebugger(chromeApi, tabId, rect) {
+    if (!chromeApi.debugger || typeof chromeApi.debugger.attach !== 'function' || typeof chromeApi.debugger.sendCommand !== 'function') {
+      throw new Error('chrome.debugger 不可用。');
+    }
+
+    const point = normalizeRect(rect);
+    if (!point) {
+      throw new Error('OAuth 同意按钮坐标无效。');
+    }
+
+    const target = { tabId };
+    let attached = false;
+
+    try {
+      await debuggerCall(chromeApi, 'attach', target, '1.3');
+      attached = true;
+      await debuggerCall(chromeApi, 'sendCommand', target, 'Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: point.x,
+        y: point.y,
+        button: 'left',
+        clickCount: 1,
+      });
+      await debuggerCall(chromeApi, 'sendCommand', target, 'Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: point.x,
+        y: point.y,
+        button: 'left',
+        clickCount: 1,
+      });
+    } finally {
+      if (attached && typeof chromeApi.debugger.detach === 'function') {
+        await debuggerCall(chromeApi, 'detach', target).catch(() => {});
+      }
+    }
+  }
+
   function createChromePromise(chromeApi, register) {
     return new Promise((resolve, reject) => {
       register((result) => {
@@ -234,14 +391,68 @@
       );
     }
 
-    async function confirmOAuthAndWaitCallback(tabId, options) {
+    async function triggerOAuthContinue(tabId, options = {}) {
+      const chromeApi = getChrome(deps);
+      const visibleStep = options.visibleStep || 9;
+      const retryOptions = {
+        ...(deps.sendMessageRetry || {}),
+        timeoutMs: options.contentTimeoutMs || deps.sendMessageRetry?.timeoutMs || DEFAULT_SEND_TIMEOUT_MS,
+        responseTimeoutMs: options.contentResponseTimeoutMs || deps.sendMessageRetry?.responseTimeoutMs || DEFAULT_SEND_TIMEOUT_MS,
+      };
+      const locate = await sendMessageWithRetry(
+        chromeApi,
+        tabId,
+        {
+          type: 'STEP8_FIND_AND_CLICK',
+          source: 'background',
+          payload: { visibleStep },
+        },
+        retryOptions,
+      );
+
+      try {
+        await clickWithDebugger(chromeApi, tabId, locate && locate.rect);
+        return { strategy: 'debugger', locate };
+      } catch (error) {
+        addLog(`调试器点击 OAuth 同意按钮失败，改用页面提交：${error.message || error}`);
+        const fallback = await sendMessageWithRetry(
+          chromeApi,
+          tabId,
+          {
+            type: 'STEP8_TRIGGER_CONTINUE',
+            source: 'background',
+            payload: {
+              visibleStep,
+              strategy: 'requestSubmit',
+            },
+          },
+          retryOptions,
+        );
+
+        return { strategy: 'requestSubmit', locate, fallback };
+      }
+    }
+
+    async function confirmOAuthAndWaitCallback(tabId, options = {}) {
       addLog('正在确认 OAuth 授权并等待回调。');
 
       if (typeof deps.confirmOAuthAndWaitCallback === 'function') {
         return deps.confirmOAuthAndWaitCallback(tabId, options);
       }
 
-      throw new Error('OAuth 回调监听器尚未接入。');
+      const chromeApi = getChrome(deps);
+      const waiter = createCallbackWaiter(chromeApi, tabId, {
+        expectedState: options.expectedState,
+        timeoutMs: options.timeoutMs || deps.callbackTimeoutMs || DEFAULT_CALLBACK_TIMEOUT_MS,
+      });
+
+      try {
+        await triggerOAuthContinue(tabId, options);
+        return await waiter.promise;
+      } catch (error) {
+        waiter.cleanup();
+        throw error;
+      }
     }
 
     return {
@@ -249,6 +460,7 @@
       loginAndReachVerification,
       submitLoginCode,
       confirmOAuthAndWaitCallback,
+      triggerOAuthContinue,
     };
   }
 

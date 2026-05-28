@@ -112,3 +112,123 @@ test('sendMessage response timeout rejects when listener never responds', async 
     /内容脚本未及时响应|内容脚本响应超时/,
   );
 });
+
+function createEvent() {
+  const listeners = new Set();
+  return {
+    addListener(listener) {
+      listeners.add(listener);
+    },
+    removeListener(listener) {
+      listeners.delete(listener);
+    },
+    emit(...args) {
+      for (const listener of Array.from(listeners)) {
+        listener(...args);
+      }
+    },
+    get size() {
+      return listeners.size;
+    },
+  };
+}
+
+test('default confirmOAuthAndWaitCallback clicks consent and resolves localhost callback', async () => {
+  const onBeforeNavigate = createEvent();
+  const onCommitted = createEvent();
+  const onUpdated = createEvent();
+  const debuggerCalls = [];
+  const sentMessages = [];
+  const chrome = {
+    runtime: {},
+    webNavigation: {
+      onBeforeNavigate,
+      onCommitted,
+    },
+    tabs: {
+      onUpdated,
+      sendMessage(tabId, message, callback) {
+        sentMessages.push(message.type);
+        assert.equal(tabId, 321);
+        callback({
+          ok: true,
+          rect: {
+            left: 10,
+            top: 20,
+            width: 100,
+            height: 40,
+          },
+        });
+        setTimeout(() => {
+          onBeforeNavigate.emit({
+            tabId,
+            url: 'http://localhost:1455/auth/callback?code=c&state=st',
+          });
+        }, 0);
+      },
+    },
+    debugger: {
+      attach(target, version, callback) {
+        debuggerCalls.push(['attach', target, version]);
+        callback();
+      },
+      sendCommand(target, command, params, callback) {
+        debuggerCalls.push(['sendCommand', target, command, params.type]);
+        callback();
+      },
+      detach(target, callback) {
+        debuggerCalls.push(['detach', target]);
+        callback();
+      },
+    },
+  };
+  const flow = createOAuthFlow({ chrome });
+
+  const callback = await flow.confirmOAuthAndWaitCallback(321, {
+    expectedState: 'st',
+    timeoutMs: 50,
+  });
+
+  assert.equal(callback.code, 'c');
+  assert.equal(callback.state, 'st');
+  assert.deepEqual(sentMessages, ['STEP8_FIND_AND_CLICK']);
+  assert.equal(debuggerCalls[0][0], 'attach');
+  assert.equal(debuggerCalls.some((call) => call[2] === 'Input.dispatchMouseEvent'), true);
+  assert.equal(onBeforeNavigate.size, 0);
+  assert.equal(onCommitted.size, 0);
+  assert.equal(onUpdated.size, 0);
+});
+
+test('default confirmOAuthAndWaitCallback rejects mismatched callback state', async () => {
+  const onBeforeNavigate = createEvent();
+  const chrome = {
+    runtime: {},
+    webNavigation: {
+      onBeforeNavigate,
+      onCommitted: createEvent(),
+    },
+    tabs: {
+      onUpdated: createEvent(),
+      sendMessage(tabId, _message, callback) {
+        callback({ ok: true, rect: { left: 1, top: 1, width: 2, height: 2 } });
+        setTimeout(() => {
+          onBeforeNavigate.emit({
+            tabId,
+            url: 'http://localhost:1455/auth/callback?code=c&state=actual',
+          });
+        }, 0);
+      },
+    },
+    debugger: {
+      attach(_target, _version, callback) { callback(); },
+      sendCommand(_target, _command, _params, callback) { callback(); },
+      detach(_target, callback) { callback(); },
+    },
+  };
+  const flow = createOAuthFlow({ chrome });
+
+  await assert.rejects(
+    () => flow.confirmOAuthAndWaitCallback(1, { expectedState: 'expected', timeoutMs: 50 }),
+    /state 与当前授权会话不一致/,
+  );
+});

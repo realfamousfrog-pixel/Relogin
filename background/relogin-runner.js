@@ -294,6 +294,20 @@
       }
     }
 
+    async function waitBetweenAccounts(settings, currentIndex, total) {
+      const seconds = Math.max(0, Number(settings && settings.accountIntervalSeconds) || 0);
+
+      if (stopped || currentIndex >= total - 1 || seconds <= 0) {
+        return;
+      }
+
+      const sleep = typeof deps.sleep === 'function'
+        ? deps.sleep
+        : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      await sleep(seconds * 1000);
+    }
+
     function createBaseRecord(account, email, startedAt) {
       return {
         accountId: account && account.id,
@@ -324,7 +338,11 @@
       try {
         throwIfStopped();
         addLog(`开始重授权 ${email}`);
-        const auth = await sub2api.generateOpenAiAuthUrl(session, { redirectUri: REDIRECT_URI });
+        const authOptions = { redirectUri: REDIRECT_URI };
+        if (hasValue(settings.sub2apiDefaultProxyName)) {
+          authOptions.proxyId = settings.sub2apiDefaultProxyName;
+        }
+        const auth = await sub2api.generateOpenAiAuthUrl(session, authOptions);
 
         throwIfStopped();
         const tabId = await oauth.openOAuthUrl(auth.oauthUrl);
@@ -341,6 +359,8 @@
         throwIfStopped();
         const callback = await oauth.confirmOAuthAndWaitCallback(tabId, {
           expectedState: auth.sub2apiOAuthState,
+          timeoutMs: Math.max(1, Number(settings.oauthTimeoutMinutes) || 30) * 60 * 1000,
+          visibleStep: 9,
         });
 
         if (!callback || callback.state !== auth.sub2apiOAuthState) {
@@ -445,7 +465,8 @@
 
         broadcast('RELOGIN_RUN_STARTED', { summary: { ...summary } });
 
-        for (const account of selectedAccounts) {
+        for (let index = 0; index < selectedAccounts.length; index += 1) {
+          const account = selectedAccounts[index];
           const result = await runOneAccount({
             account,
             settings,
@@ -464,6 +485,8 @@
           if (result.status === 'stopped') {
             break;
           }
+
+          await waitBetweenAccounts(settings, index, selectedAccounts.length);
         }
 
         broadcast('RELOGIN_RUN_DONE', { summary: { ...summary } });
