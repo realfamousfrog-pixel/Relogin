@@ -91,6 +91,80 @@ test('listErrorAccounts filters OpenAI OAuth errors and normalizes queue items',
   assert.equal(result.accounts[0].runStatus, 'pending');
 });
 
+test('requestJson rejects non-ok HTTP responses before wrapped success payloads', async () => {
+  const client = createSub2ApiClient({
+    async fetchImpl() {
+      return createJsonResponse(
+        {
+          code: 0,
+          data: { ok: true },
+          message: 'http failed',
+        },
+        { ok: false, status: 500 },
+      );
+    },
+  });
+
+  await assert.rejects(
+    () => client.requestJson('https://sub.example.com', '/api/v1/admin/accounts'),
+    /http failed/,
+  );
+});
+
+test('generateOpenAiAuthUrl rejects responses missing OAuth state', async () => {
+  const client = createSub2ApiClient({
+    async fetchImpl() {
+      return createJsonResponse({
+        code: 0,
+        data: {
+          auth_url: 'https://auth.example.com/oauth/authorize?client_id=abc',
+          session_id: 'session-1',
+        },
+      });
+    },
+  });
+
+  await assert.rejects(
+    () => client.generateOpenAiAuthUrl({
+      origin: 'https://sub.example.com',
+      token: 'token-1',
+    }),
+    /缺少 state/,
+  );
+});
+
+test('generateOpenAiAuthUrl accepts proxy_id option and posts proxy_id body field', async () => {
+  const calls = [];
+  const client = createSub2ApiClient({
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      return createJsonResponse({
+        code: 0,
+        data: {
+          auth_url: 'https://auth.example.com/oauth/authorize?state=state-1',
+          session_id: 'session-1',
+        },
+      });
+    },
+  });
+
+  const result = await client.generateOpenAiAuthUrl(
+    {
+      origin: 'https://sub.example.com',
+      token: 'token-1',
+    },
+    { proxy_id: 42 },
+  );
+
+  assert.equal(result.sub2apiOAuthState, 'state-1');
+  assert.equal(calls[0].url, 'https://sub.example.com/api/v1/admin/openai/generate-auth-url');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    redirect_uri: 'http://localhost:1455/auth/callback',
+    proxy_id: 42,
+  });
+});
+
 test('applyOAuthCredentials posts to existing account writeback endpoint', async () => {
   const credentials = { access_token: 'new-token' };
   const extra = { refreshedAt: '2026-05-29T00:00:00.000Z' };

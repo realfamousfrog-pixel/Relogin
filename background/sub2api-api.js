@@ -160,16 +160,16 @@
       const response = await getFetchImpl(fetchImpl)(`${baseOrigin}${path}`, requestOptions);
       const payload = await parseJsonResponse(response);
 
+      if (!response.ok) {
+        throw new Error(getMessage(payload, `SUB2API HTTP ${response.status || '请求失败'}`));
+      }
+
       if (isWrappedResponse(payload)) {
         if (payload.code === 0) {
           return payload.data;
         }
 
         throw new Error(getMessage(payload, 'SUB2API 请求失败'));
-      }
-
-      if (!response.ok) {
-        throw new Error(getMessage(payload, `SUB2API HTTP ${response.status || '请求失败'}`));
       }
 
       return payload;
@@ -251,8 +251,8 @@
         redirect_uri: options.redirectUri || options.redirect_uri || DEFAULT_REDIRECT_URI,
       };
 
-      if (options.proxyId) {
-        body.proxy_id = options.proxyId;
+      if (options.proxyId || options.proxy_id) {
+        body.proxy_id = options.proxyId || options.proxy_id;
       }
 
       const data = await requestJson(origin, '/api/v1/admin/openai/generate-auth-url', {
@@ -270,6 +270,10 @@
 
       if (!sub2apiSessionId) {
         throw new Error('SUB2API OAuth 授权响应缺少 session_id');
+      }
+
+      if (!sub2apiOAuthState) {
+        throw new Error('SUB2API OAuth 授权响应缺少 state');
       }
 
       return {
