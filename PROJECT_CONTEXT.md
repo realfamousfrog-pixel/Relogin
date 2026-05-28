@@ -26,4 +26,4 @@
 
 | 工作包名称 | 当前状态 | 过程文档 | plan 任务是否已完成 |
 | --- | --- | --- | --- |
-| SUB2API 错误账号重授权插件 | 活动中 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md` | 否 |
+| SUB2API 错误账号重授权插件 | 活动中 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
