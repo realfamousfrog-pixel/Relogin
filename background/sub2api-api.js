@@ -60,7 +60,25 @@
     return fallback;
   }
 
-  async function parseJsonResponse(response) {
+  function hasValue(value) {
+    return value !== undefined && value !== null && value !== '';
+  }
+
+  async function parseJsonResponse(response, path) {
+    if (typeof response.text === 'function') {
+      const text = await response.text();
+
+      if (!text || !text.trim()) {
+        return null;
+      }
+
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        throw new Error(`SUB2API ${path} 响应不是 JSON`);
+      }
+    }
+
     if (typeof response.json !== 'function') {
       return null;
     }
@@ -68,7 +86,7 @@
     try {
       return await response.json();
     } catch (error) {
-      return null;
+      throw new Error(`SUB2API ${path} 响应不是 JSON`);
     }
   }
 
@@ -158,7 +176,7 @@
       }
 
       const response = await getFetchImpl(fetchImpl)(`${baseOrigin}${path}`, requestOptions);
-      const payload = await parseJsonResponse(response);
+      const payload = await parseJsonResponse(response, path);
 
       if (!response.ok) {
         throw new Error(getMessage(payload, `SUB2API HTTP ${response.status || '请求失败'}`));
@@ -251,8 +269,8 @@
         redirect_uri: options.redirectUri || options.redirect_uri || DEFAULT_REDIRECT_URI,
       };
 
-      if (options.proxyId || options.proxy_id) {
-        body.proxy_id = options.proxyId || options.proxy_id;
+      if (hasValue(options.proxyId) || hasValue(options.proxy_id)) {
+        body.proxy_id = hasValue(options.proxyId) ? options.proxyId : options.proxy_id;
       }
 
       const data = await requestJson(origin, '/api/v1/admin/openai/generate-auth-url', {
@@ -291,8 +309,8 @@
         state: input.state,
       };
 
-      if (input.proxyId || input.proxy_id) {
-        body.proxy_id = input.proxyId || input.proxy_id;
+      if (hasValue(input.proxyId) || hasValue(input.proxy_id)) {
+        body.proxy_id = hasValue(input.proxyId) ? input.proxyId : input.proxy_id;
       }
 
       return (await requestJson(origin, '/api/v1/admin/openai/exchange-code', {
@@ -306,9 +324,19 @@
       const session = input.session || input;
       const origin = getSessionOrigin(session);
       const accountId = positiveInteger(input.accountId || input.account_id, 'accountId');
+      const credentials = input.credentials;
+
+      if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) {
+        throw new Error('OAuth credentials 必须是对象');
+      }
+
+      if (typeof credentials.access_token !== 'string' || !credentials.access_token.trim()) {
+        throw new Error('OAuth credentials 缺少有效的 access_token');
+      }
+
       const body = {
         type: 'oauth',
-        credentials: input.credentials,
+        credentials,
       };
 
       if (Object.prototype.hasOwnProperty.call(input, 'extra')) {

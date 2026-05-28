@@ -7,6 +7,9 @@ function createJsonResponse(payload, overrides = {}) {
   return {
     ok: true,
     status: 200,
+    async text() {
+      return JSON.stringify(payload);
+    },
     async json() {
       return payload;
     },
@@ -111,6 +114,25 @@ test('requestJson rejects non-ok HTTP responses before wrapped success payloads'
   );
 });
 
+test('requestJson rejects HTTP 200 responses with non-JSON body', async () => {
+  const client = createSub2ApiClient({
+    async fetchImpl() {
+      return {
+        ok: true,
+        status: 200,
+        async text() {
+          return '<html>not json</html>';
+        },
+      };
+    },
+  });
+
+  await assert.rejects(
+    () => client.requestJson('https://sub.example.com', '/api/v1/admin/accounts'),
+    /响应不是 JSON.*api\/v1\/admin\/accounts|api\/v1\/admin\/accounts.*响应不是 JSON/,
+  );
+});
+
 test('generateOpenAiAuthUrl rejects responses missing OAuth state', async () => {
   const client = createSub2ApiClient({
     async fetchImpl() {
@@ -153,7 +175,7 @@ test('generateOpenAiAuthUrl accepts proxy_id option and posts proxy_id body fiel
       origin: 'https://sub.example.com',
       token: 'token-1',
     },
-    { proxy_id: 42 },
+    { proxy_id: 0 },
   );
 
   assert.equal(result.sub2apiOAuthState, 'state-1');
@@ -161,7 +183,7 @@ test('generateOpenAiAuthUrl accepts proxy_id option and posts proxy_id body fiel
   assert.equal(calls[0].options.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].options.body), {
     redirect_uri: 'http://localhost:1455/auth/callback',
-    proxy_id: 42,
+    proxy_id: 0,
   });
 });
 
@@ -196,4 +218,28 @@ test('applyOAuthCredentials posts to existing account writeback endpoint', async
     credentials,
     extra,
   });
+});
+
+test('applyOAuthCredentials rejects missing access_token before fetch', async () => {
+  const calls = [];
+  const client = createSub2ApiClient({
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      return createJsonResponse({
+        code: 0,
+        data: { ok: true },
+      });
+    },
+  });
+
+  await assert.rejects(
+    () => client.applyOAuthCredentials({
+      origin: 'https://sub.example.com',
+      token: 'token-1',
+      accountId: 7,
+      credentials: { refresh_token: 'refresh-token' },
+    }),
+    /缺少有效的 access_token/,
+  );
+  assert.equal(calls.length, 0);
 });
