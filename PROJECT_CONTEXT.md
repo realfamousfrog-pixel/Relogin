@@ -16,6 +16,7 @@
 - smoke 测试已覆盖 manifest JSON 解析，以及 manifest、service worker、sidepanel 引用的本地脚本存在性；shared 模块已补齐 Node 单元测试。
 - 已实现 SUB2API 管理 API 客户端，覆盖登录、错误账号拉取、账号详情、OpenAI OAuth URL 生成、code 交换与原账号 OAuth 凭据写回；写回路径固定使用 `POST /api/v1/admin/accounts/:id/apply-oauth-credentials`。
 - 已新增 `tests/background/sub2api-api.test.js`，覆盖登录 token 提取、错误账号筛选与队列项规范化、原账号 OAuth 凭据写回请求。
+- 已将 OpenAI auth 与 QQ 邮箱内容脚本从占位实现替换为 FlowPilot 原实现，manifest 内容脚本列表保持 Relogin Task 1 规格，仅加载 OpenAI auth 所需 5 个脚本与 QQ 邮箱所需 3 个脚本。
 - 已通过 Superpowers brainstorming 确认设计方向：独立插件，UI 风格保持 FlowPilot，功能聚焦 SUB2API 错误账号重授权。
 
 ## 已确认设计事实
@@ -32,4 +33,4 @@
 
 | 工作包名称 | 当前状态 | 过程文档 | plan 任务是否已完成 |
 | --- | --- | --- | --- |
-| SUB2API 错误账号重授权插件 | 活动中，Task 1-3 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
+| SUB2API 错误账号重授权插件 | 活动中，Task 1-4 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
