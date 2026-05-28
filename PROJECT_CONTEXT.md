@@ -18,8 +18,9 @@
 - 已新增 `tests/background/sub2api-api.test.js`，覆盖登录 token 提取、错误账号筛选与队列项规范化、原账号 OAuth 凭据写回请求。
 - 已将 OpenAI auth 与 QQ 邮箱内容脚本从占位实现替换为 FlowPilot 原实现，manifest 内容脚本列表保持 Relogin Task 1 规格，仅加载 OpenAI auth 所需 5 个脚本与 QQ 邮箱所需 3 个脚本。
 - 已实现 OAuth 与 QQ 邮箱 background adapter：OAuth adapter 支持 localhost 回调解析、state 校验、打开授权页、下发邮箱登录与登录验证码节点；QQ adapter 支持打开 QQ 邮箱与轮询 OpenAI 登录验证码。两个 adapter 均通过 `chrome.tabs.sendMessage` 短重试规避 content script listener 注册竞态，不依赖 `CONTENT_SCRIPT_READY`。
-- 已实现后台队列 runner：支持 `GET_SETTINGS`、`SAVE_SETTINGS`、`RUN_SELECTED_ACCOUNTS`、`STOP_RUN` 消息；按选中账号逐个重授权，无法推断邮箱的账号跳过并记录，单账号失败不阻断后续账号，成功后只通过 `applyOAuthCredentials` 写回原账号。
-- 当前 background adapter 只走 QQ 邮箱验证码路径，未调用 `SUBMIT_PHONE_NUMBER`、`SUBMIT_PHONE_VERIFICATION_CODE`、`RESEND_PHONE_VERIFICATION_CODE`、`RETURN_TO_ADD_PHONE` 等 phone 命令；Task 7 的账号查询、记录查询与 QQ 邮箱消息扩展仍未实现。
+- 已实现后台队列 runner：支持 `GET_SETTINGS`、`SAVE_SETTINGS`、`QUERY_ERROR_ACCOUNTS`、`RUN_SELECTED_ACCOUNTS`、`STOP_RUN`、`GET_RECORDS`、`CLEAR_RECORDS`、`OPEN_QQ_MAIL` 消息；按选中账号逐个重授权，无法推断邮箱的账号跳过并记录，单账号失败不阻断后续账号，成功后只通过 `applyOAuthCredentials` 写回原账号。
+- sidepanel 已补齐 Task 7 UI：支持 SUB2API 必要设置保存、打开 QQ 邮箱、查询错误账号、勾选队列、运行/停止、流程展示、日志展示、记录加载与清空；来自设置、账号、日志、记录和 background 的文本均通过 DOM/textContent 渲染，避免回退到日志 `innerHTML` 风险。
+- 当前 background adapter 只走 QQ 邮箱验证码路径，未调用 `SUBMIT_PHONE_NUMBER`、`SUBMIT_PHONE_VERIFICATION_CODE`、`RESEND_PHONE_VERIFICATION_CODE`、`RETURN_TO_ADD_PHONE` 等 phone 命令；Task 8 README/最终文档收口尚未执行。
 - 已新增 `tests/background/oauth-flow.test.js`，覆盖 OAuth localhost callback 解析与 state 不一致错误。
 - 已新增 `tests/background/relogin-runner.test.js`，覆盖无邮箱账号跳过、有邮箱账号完整执行 generate auth/open/login/poll/submit/confirm/exchange/apply 并生成成功 summary。
 - 已通过 Superpowers brainstorming 确认设计方向：独立插件，UI 风格保持 FlowPilot，功能聚焦 SUB2API 错误账号重授权。
@@ -38,4 +39,4 @@
 
 | 工作包名称 | 当前状态 | 过程文档 | plan 任务是否已完成 |
 | --- | --- | --- | --- |
-| SUB2API 错误账号重授权插件 | 活动中，Task 1-6 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
+| SUB2API 错误账号重授权插件 | 活动中，Task 1-7 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |

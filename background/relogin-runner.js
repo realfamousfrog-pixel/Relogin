@@ -468,6 +468,26 @@
         return saveSettings(payload);
       }
 
+      if (type === 'QUERY_ERROR_ACCOUNTS') {
+        if (!sub2api) {
+          throw new Error('sub2api client is required');
+        }
+
+        const settings = await getSettings();
+        const validation = schema.validateSettings(settings);
+
+        if (!validation.ok) {
+          throw new Error(validation.errors.map((error) => error.message).join('；'));
+        }
+
+        const session = await sub2api.login(settings);
+        return sub2api.listErrorAccounts({
+          ...session,
+          page: payload.page || 1,
+          pageSize: settings.accountPageSize,
+        });
+      }
+
       if (type === 'RUN_SELECTED_ACCOUNTS') {
         return { summary: await runSelectedAccounts(payload) };
       }
@@ -477,7 +497,31 @@
         return { stopped: true };
       }
 
+      if (type === 'GET_RECORDS') {
+        return { records: await getRecords() };
+      }
+
+      if (type === 'CLEAR_RECORDS') {
+        await storageSet(storage, RECORDS_KEY, []);
+        return { records: [] };
+      }
+
       if (type === 'OPEN_QQ_MAIL') {
+        if (chromeApi && chromeApi.tabs && typeof chromeApi.tabs.create === 'function') {
+          const tab = await promisifyChromeCall(chromeApi, (done) => chromeApi.tabs.create({
+            url: 'https://mail.qq.com/',
+            active: true,
+          }, done));
+          const tabId = tab && tab.id;
+
+          if (hasValue(tabId)) {
+            const settings = await getSettings();
+            await saveSettings({ ...settings, qqMailTabId: tabId });
+          }
+
+          return { tabId };
+        }
+
         return openQQMail();
       }
 
