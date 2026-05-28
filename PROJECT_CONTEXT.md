@@ -21,7 +21,7 @@
 - 目标账号来源：通过 SUB2API 管理接口自动拉取 `platform=openai&type=oauth&status=error` 账号。
 - 更新方式：更新原账号，不新建替换账号。
 - 写回接口：`POST /api/v1/admin/accounts/:id/apply-oauth-credentials`。
-- 登录邮箱来源：从账号 `extra.email`、`credentials.email`、`name` 自动推断；无法推断则跳过并记录。
+- 登录邮箱来源：按 `extra.email`、`credentials.email`、`name`、`email` 顺序自动推断；无法推断则跳过并记录。
 - 邮箱验证码：只支持 QQ 邮箱，复用 FlowPilot 的 QQ 邮箱轮询代码。
 - 队列策略：单账号失败后继续处理后续账号。
 - UI 要求：与 FlowPilot 侧边栏视觉和交互风格保持一致，包含必要参数、设置保存、日志和记录。
