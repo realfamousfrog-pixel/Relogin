@@ -43,3 +43,8 @@ test('appends records to the front and trims by limit', () => {
   );
   assert.equal(records[0].result, 'success');
 });
+
+test('preserves zero account id aliases', () => {
+  assert.equal(normalizeRecord({ account_id: 0 }).accountId, '0');
+  assert.equal(normalizeRecord({ accountId: 0 }).accountId, '0');
+});

@@ -39,16 +39,16 @@
     const source = input && typeof input === 'object' ? input : {};
 
     return {
-      recordId: stringValue(source.recordId || source.id) || createRecordId(),
-      accountId: stringValue(source.accountId || source.account_id),
-      accountName: stringValue(source.accountName || source.account_name || source.name),
+      recordId: stringValue(source.recordId ?? source.id) || createRecordId(),
+      accountId: stringValue(source.accountId ?? source.account_id),
+      accountName: stringValue(source.accountName ?? source.account_name ?? source.name),
       email: normalizeEmail(source.email),
-      originalError: stringValue(source.originalError || source.original_error || source.errorMessage),
-      startedAt: normalizeDateTime(source.startedAt || source.started_at, new Date().toISOString()),
-      endedAt: normalizeDateTime(source.endedAt || source.ended_at, ''),
+      originalError: stringValue(source.originalError ?? source.original_error ?? source.errorMessage),
+      startedAt: normalizeDateTime(source.startedAt ?? source.started_at, new Date().toISOString()),
+      endedAt: normalizeDateTime(source.endedAt ?? source.ended_at, ''),
       result: normalizeResult(source.result),
-      failureNode: stringValue(source.failureNode || source.failure_node),
-      failureReason: stringValue(source.failureReason || source.failure_reason),
+      failureNode: stringValue(source.failureNode ?? source.failure_node),
+      failureReason: stringValue(source.failureReason ?? source.failure_reason),
       writebackOk: source.writebackOk === true || source.writeback_ok === true,
     };
   }

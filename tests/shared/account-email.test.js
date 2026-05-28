@@ -32,5 +32,10 @@ test('infers account email by priority extra > credentials > name', () => {
     { email: 'name@example.com', source: 'name' }
   );
 
+  assert.deepEqual(
+    inferAccountEmail({ email: 'top@example.com' }),
+    { email: 'top@example.com', source: 'email' }
+  );
+
   assert.deepEqual(inferAccountEmail({ name: 'OpenAI account' }), { email: '', source: '' });
 });

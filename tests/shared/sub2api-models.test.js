@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 const { normalizeAccount, normalizeQueueItem } = require('../../shared/sub2api-models.js');
 
@@ -20,6 +23,7 @@ test('normalizes SUB2API account fields and aliases', () => {
 
   assert.equal(account.id, '42');
   assert.equal(account.name, 'Account Name');
+  assert.equal(account.email, '');
   assert.equal(account.platform, 'openai');
   assert.equal(account.type, 'oauth');
   assert.equal(account.status, 'error');
@@ -29,6 +33,10 @@ test('normalizes SUB2API account fields and aliases', () => {
   assert.deepEqual(account.groups, ['g1']);
   assert.equal(account.proxyId, '7');
   assert.equal(account.raw, raw);
+});
+
+test('preserves zero proxy id aliases', () => {
+  assert.equal(normalizeAccount({ proxy_id: 0 }).proxyId, '0');
 });
 
 test('normalizes queue item with inferred email', () => {
@@ -42,6 +50,7 @@ test('normalizes queue item with inferred email', () => {
     {
       id: '1',
       name: 'fallback@example.com',
+      email: 'extra@example.com',
       platform: '',
       type: '',
       status: '',
@@ -66,6 +75,14 @@ test('normalizes queue item with inferred email', () => {
   );
 });
 
+test('normalizes queue item with top-level email fallback', () => {
+  const queueItem = normalizeQueueItem({ id: 3, email: 'top@example.com' });
+
+  assert.equal(queueItem.email, 'top@example.com');
+  assert.equal(queueItem.emailSource, 'email');
+  assert.equal(queueItem.selected, true);
+});
+
 test('normalizes queue item without email as skipped', () => {
   const queueItem = normalizeQueueItem({ id: 2, name: 'OpenAI OAuth' });
 
@@ -74,4 +91,19 @@ test('normalizes queue item without email as skipped', () => {
   assert.equal(queueItem.selected, false);
   assert.equal(queueItem.runStatus, 'skipped');
   assert.equal(queueItem.skipReason, '无法从账号信息推断邮箱');
+});
+
+test('throws clear error when account email dependency is missing', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '../../shared/sub2api-models.js'),
+    'utf8'
+  );
+  const sandbox = {};
+
+  vm.runInNewContext(source, sandbox);
+
+  assert.throws(
+    () => sandbox.ReloginSub2ApiModels.normalizeQueueItem({ id: 1 }),
+    /ReloginAccountEmail\.inferAccountEmail is required/
+  );
 });

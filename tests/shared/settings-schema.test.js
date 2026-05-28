@@ -54,3 +54,20 @@ test('settings validation reports required SUB2API fields with codes', () => {
   );
   assert.ok(validation.errors.every((error) => /SUB2API/.test(error.message)));
 });
+
+test('settings validation rejects invalid SUB2API URL', () => {
+  const validation = validateSettings({
+    sub2apiUrl: 'https://bad value',
+    sub2apiEmail: 'admin@example.com',
+    sub2apiPassword: 'secret',
+  });
+
+  assert.equal(validation.ok, false);
+  assert.deepEqual(validation.errors, [
+    {
+      field: 'sub2apiUrl',
+      code: 'sub2api_url_invalid',
+      message: 'SUB2API 地址必须是有效的 http/https URL',
+    },
+  ]);
+});

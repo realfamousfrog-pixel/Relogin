@@ -93,12 +93,24 @@
     return { field, code, message };
   }
 
+  function isValidHttpUrl(value) {
+    try {
+      const parsed = new URL(value);
+
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (error) {
+      return false;
+    }
+  }
+
   function validateSettings(input) {
     const settings = normalizeSettings(input);
     const errors = [];
 
     if (!settings.sub2apiUrl) {
       errors.push(requiredError('sub2apiUrl', 'sub2api_url_required', '请填写 SUB2API 地址'));
+    } else if (!isValidHttpUrl(settings.sub2apiUrl)) {
+      errors.push(requiredError('sub2apiUrl', 'sub2api_url_invalid', 'SUB2API 地址必须是有效的 http/https URL'));
     }
 
     if (!settings.sub2apiEmail) {

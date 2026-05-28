@@ -27,6 +27,7 @@
       { value: account.extra && account.extra.email, source: 'extra.email' },
       { value: account.credentials && account.credentials.email, source: 'credentials.email' },
       { value: account.name, source: 'name' },
+      { value: account.email, source: 'email' },
     ];
 
     for (const candidate of candidates) {
