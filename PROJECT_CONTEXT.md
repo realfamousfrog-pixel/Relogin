@@ -17,6 +17,9 @@
 - 已实现 SUB2API 管理 API 客户端，覆盖登录、错误账号拉取、账号详情、OpenAI OAuth URL 生成、code 交换与原账号 OAuth 凭据写回；写回路径固定使用 `POST /api/v1/admin/accounts/:id/apply-oauth-credentials`。
 - 已新增 `tests/background/sub2api-api.test.js`，覆盖登录 token 提取、错误账号筛选与队列项规范化、原账号 OAuth 凭据写回请求。
 - 已将 OpenAI auth 与 QQ 邮箱内容脚本从占位实现替换为 FlowPilot 原实现，manifest 内容脚本列表保持 Relogin Task 1 规格，仅加载 OpenAI auth 所需 5 个脚本与 QQ 邮箱所需 3 个脚本。
+- 已实现 OAuth 与 QQ 邮箱 background adapter：OAuth adapter 支持 localhost 回调解析、state 校验、打开授权页、下发邮箱登录与登录验证码节点；QQ adapter 支持打开 QQ 邮箱与轮询 OpenAI 登录验证码。两个 adapter 均通过 `chrome.tabs.sendMessage` 短重试规避 content script listener 注册竞态，不依赖 `CONTENT_SCRIPT_READY`。
+- 当前 background adapter 只走 QQ 邮箱验证码路径，未调用 `SUBMIT_PHONE_NUMBER`、`SUBMIT_PHONE_VERIFICATION_CODE`、`RESEND_PHONE_VERIFICATION_CODE`、`RETURN_TO_ADD_PHONE` 等 phone 命令；runner 串联流程仍未实现。
+- 已新增 `tests/background/oauth-flow.test.js`，覆盖 OAuth localhost callback 解析与 state 不一致错误。
 - 已通过 Superpowers brainstorming 确认设计方向：独立插件，UI 风格保持 FlowPilot，功能聚焦 SUB2API 错误账号重授权。
 
 ## 已确认设计事实
@@ -33,4 +36,4 @@
 
 | 工作包名称 | 当前状态 | 过程文档 | plan 任务是否已完成 |
 | --- | --- | --- | --- |
-| SUB2API 错误账号重授权插件 | 活动中，Task 1-4 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
+| SUB2API 错误账号重授权插件 | 活动中，Task 1-5 已完成 | `docs/superpowers/specs/2026-05-29-sub2api-relogin-design.md`；`docs/superpowers/plans/2026-05-29-sub2api-relogin-implementation.md` | 否 |
