@@ -367,19 +367,45 @@
     renderQueue();
   }
 
+  function getValidationMessage(validation) {
+    const errors = validation && Array.isArray(validation.errors) ? validation.errors : [];
+
+    return errors.map((error) => error.message || String(error)).filter(Boolean).join('；');
+  }
+
   async function saveSettings() {
-    const response = await send('SAVE_SETTINGS', collectSettings());
-    state.settings = response.settings || collectSettings();
-    addLog(response.validation && response.validation.ok === false
-      ? '配置已保存但存在校验错误'
-      : '配置已保存');
-    renderSettings();
+    const settings = collectSettings();
+
+    try {
+      const response = await send('SAVE_SETTINGS', settings);
+      state.settings = response.settings || settings;
+
+      if (response.validation && response.validation.ok === false) {
+        addLog(`配置未保存：${getValidationMessage(response.validation) || '校验未通过'}`, 'error');
+        renderSettings();
+        return false;
+      }
+
+      addLog('配置已保存');
+      renderSettings();
+      return true;
+    } catch (error) {
+      state.settings = settings;
+      addLog(`配置未保存：${error.message || String(error)}`, 'error');
+      renderSettings();
+      return false;
+    }
   }
 
   async function queryAccounts() {
     try {
       updateRunning(true);
-      state.settings = collectSettings();
+      const saved = await saveSettings();
+
+      if (!saved) {
+        return;
+      }
+
       addLog('开始查询 SUB2API 错误账号');
       const result = await send('QUERY_ERROR_ACCOUNTS', { page: state.page });
       state.accounts = Array.isArray(result.accounts) ? result.accounts : [];
@@ -404,6 +430,12 @@
 
     try {
       updateRunning(true);
+      const saved = await saveSettings();
+
+      if (!saved) {
+        return;
+      }
+
       addLog(`开始执行 ${selectedCount} 个账号`);
       const response = await send('RUN_SELECTED_ACCOUNTS', { accounts: state.accounts });
       addLog(`运行完成：成功 ${response.summary?.success || 0}，失败 ${response.summary?.failed || 0}，跳过 ${response.summary?.skipped || 0}`);
@@ -439,6 +471,10 @@
   }
 
   async function clearRecords() {
+    if (typeof window.confirm === 'function' && !window.confirm('确认清空全部重授权记录？')) {
+      return;
+    }
+
     try {
       const response = await send('CLEAR_RECORDS');
       state.records = Array.isArray(response.records) ? response.records : [];
@@ -454,6 +490,15 @@
       addLog(response.tabId ? `已打开 QQ 邮箱标签页 ${response.tabId}` : '已打开 QQ 邮箱');
     } catch (error) {
       addLog(error.message || String(error), 'error');
+    }
+  }
+
+  async function syncRunState() {
+    try {
+      const response = await send('GET_RUN_STATE');
+      updateRunning(Boolean(response.running));
+    } catch (error) {
+      addLog(`无法同步运行状态：${error.message || String(error)}`, 'error');
     }
   }
 
@@ -518,6 +563,7 @@
     $('btn-query').addEventListener('click', queryAccounts);
     $('btn-start').addEventListener('click', startRun);
     $('btn-stop').addEventListener('click', stopRun);
+    await syncRunState();
     await loadRecords(false);
   }
 

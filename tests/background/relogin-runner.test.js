@@ -256,3 +256,176 @@ test('runSelectedAccounts only processes explicitly selected accounts', async ()
   assert.equal(broadcasts.at(-1).type, 'RELOGIN_RUN_DONE');
   assert.deepEqual(broadcasts.at(-1).payload.summary, summary);
 });
+
+test('handleMessage QUERY_ERROR_ACCOUNTS logs in and lists error accounts with saved page size', async () => {
+  const calls = [];
+  const storage = createMemoryStorage({
+    'relogin.settings': {
+      sub2apiUrl: 'https://sub.example.com',
+      sub2apiEmail: 'admin@example.com',
+      sub2apiPassword: 'secret',
+      accountPageSize: 123,
+    },
+  });
+  const sub2api = {
+    async login(settings) {
+      calls.push(['login', settings.sub2apiUrl, settings.accountPageSize]);
+      return {
+        origin: 'https://sub.example.com',
+        token: 'token-1',
+      };
+    },
+    async listErrorAccounts(input) {
+      calls.push(['list', input.origin, input.token, input.page, input.pageSize]);
+      return {
+        page: input.page,
+        total: 1,
+        accounts: [{ id: 'account-1' }],
+      };
+    },
+  };
+  const runner = createReloginRunner({
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api,
+  });
+
+  const response = await runner.handleMessage({
+    type: 'QUERY_ERROR_ACCOUNTS',
+    payload: { page: 3 },
+  });
+
+  assert.deepEqual(response, {
+    page: 3,
+    total: 1,
+    accounts: [{ id: 'account-1' }],
+  });
+  assert.deepEqual(calls, [
+    ['login', 'https://sub.example.com', 123],
+    ['list', 'https://sub.example.com', 'token-1', 3, 123],
+  ]);
+});
+
+test('handleMessage GET_RECORDS returns stored records and CLEAR_RECORDS clears them', async () => {
+  const initialRecords = [
+    {
+      accountId: 'account-1',
+      result: 'success',
+      startedAt: '2026-05-29T00:00:00.000Z',
+      endedAt: '2026-05-29T00:00:01.000Z',
+    },
+  ];
+  const storage = createMemoryStorage({
+    'relogin.records': initialRecords,
+  });
+  const runner = createReloginRunner({
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api: {},
+  });
+
+  assert.deepEqual(await runner.handleMessage({ type: 'GET_RECORDS' }), {
+    records: initialRecords,
+  });
+  assert.deepEqual(await runner.handleMessage({ type: 'CLEAR_RECORDS' }), {
+    records: [],
+  });
+  assert.deepEqual(storage.data['relogin.records'], []);
+});
+
+test('handleMessage OPEN_QQ_MAIL opens a tab and stores tab id', async () => {
+  const createCalls = [];
+  const storage = createMemoryStorage({
+    'relogin.settings': {
+      sub2apiUrl: 'https://sub.example.com',
+      sub2apiEmail: 'admin@example.com',
+      sub2apiPassword: 'secret',
+    },
+  });
+  const chrome = {
+    runtime: {},
+    tabs: {
+      create(options, done) {
+        createCalls.push(options);
+        done({ id: 456 });
+      },
+    },
+  };
+  const runner = createReloginRunner({
+    chrome,
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api: {},
+  });
+
+  assert.deepEqual(await runner.handleMessage({ type: 'OPEN_QQ_MAIL' }), {
+    tabId: 456,
+  });
+  assert.deepEqual(createCalls, [
+    {
+      url: 'https://mail.qq.com/',
+      active: true,
+    },
+  ]);
+  assert.equal(storage.data['relogin.settings'].qqMailTabId, 456);
+});
+
+test('runSelectedAccounts rejects concurrent runs and exposes run state', async () => {
+  let releaseLogin;
+  const loginGate = new Promise((resolve) => {
+    releaseLogin = resolve;
+  });
+  const storage = createMemoryStorage({
+    'relogin.settings': {
+      sub2apiUrl: 'https://sub.example.com',
+      sub2apiEmail: 'admin@example.com',
+      sub2apiPassword: 'secret',
+      qqMailTabId: 987,
+    },
+    'relogin.records': [],
+  });
+  const sub2api = {
+    async login() {
+      await loginGate;
+      return {
+        origin: 'https://sub.example.com',
+        token: 'token-1',
+      };
+    },
+  };
+  const runner = createReloginRunner({
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api,
+    oauthFlowFactory: () => ({}),
+    qqVerificationFactory: () => ({}),
+  });
+
+  const firstRun = runner.runSelectedAccounts({ accounts: [] });
+
+  assert.deepEqual(await runner.handleMessage({ type: 'GET_RUN_STATE' }), {
+    running: true,
+    stopped: false,
+  });
+  await assert.rejects(
+    () => runner.runSelectedAccounts({ accounts: [] }),
+    /已有重授权任务正在运行。/
+  );
+
+  releaseLogin();
+  assert.deepEqual(await firstRun, {
+    total: 0,
+    success: 0,
+    failed: 0,
+    skipped: 0,
+    stopped: 0,
+  });
+  assert.deepEqual(await runner.handleMessage({ type: 'GET_RUN_STATE' }), {
+    running: false,
+    stopped: false,
+  });
+});

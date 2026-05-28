@@ -188,6 +188,7 @@
     const sub2api = deps.sub2api;
     const listeners = new Set();
     let stopped = false;
+    let running = false;
 
     if (!records || typeof records.appendRecord !== 'function') {
       throw new Error('ReloginRecords.appendRecord is required');
@@ -278,6 +279,13 @@
 
     function stop() {
       stopped = true;
+    }
+
+    function getRunState() {
+      return {
+        running,
+        stopped,
+      };
     }
 
     function throwIfStopped() {
@@ -397,63 +405,72 @@
     }
 
     async function runSelectedAccounts(payload = {}) {
+      if (running) {
+        throw new Error('已有重授权任务正在运行。');
+      }
+
+      running = true;
       stopped = false;
 
-      const settings = await getSettings();
-      const validation = schema.validateSettings(settings);
+      try {
+        const settings = await getSettings();
+        const validation = schema.validateSettings(settings);
 
-      if (!validation.ok) {
-        throw new Error(validation.errors.map((error) => error.message).join('；'));
-      }
-
-      if (!sub2api) {
-        throw new Error('sub2api client is required');
-      }
-
-      const selectedAccounts = getSelectedAccounts(payload);
-      const summary = {
-        total: selectedAccounts.length,
-        success: 0,
-        failed: 0,
-        skipped: 0,
-        stopped: 0,
-      };
-      const oauthFactory = deps.oauthFlowFactory || (root.ReloginOAuthFlow && root.ReloginOAuthFlow.createOAuthFlow);
-      const qqFactory = deps.qqVerificationFactory || (root.ReloginQQVerificationFlow && root.ReloginQQVerificationFlow.createQQVerificationFlow);
-
-      if (!oauthFactory || !qqFactory) {
-        throw new Error('OAuth/QQ adapter factory is required');
-      }
-
-      const session = await sub2api.login(settings);
-      const oauth = oauthFactory({ chrome: chromeApi, addLog });
-      const qq = qqFactory({ chrome: chromeApi, addLog });
-
-      broadcast('RELOGIN_RUN_STARTED', { summary: { ...summary } });
-
-      for (const account of selectedAccounts) {
-        const result = await runOneAccount({
-          account,
-          settings,
-          session,
-          oauth,
-          qq,
-        });
-
-        summary[result.status] += 1;
-        broadcast('RELOGIN_ACCOUNT_DONE', {
-          account,
-          result,
-          summary: { ...summary },
-        });
-
-        if (result.status === 'stopped') {
-          break;
+        if (!validation.ok) {
+          throw new Error(validation.errors.map((error) => error.message).join('；'));
         }
-      }
 
-      broadcast('RELOGIN_RUN_DONE', { summary: { ...summary } });
-      return summary;
+        if (!sub2api) {
+          throw new Error('sub2api client is required');
+        }
+
+        const selectedAccounts = getSelectedAccounts(payload);
+        const summary = {
+          total: selectedAccounts.length,
+          success: 0,
+          failed: 0,
+          skipped: 0,
+          stopped: 0,
+        };
+        const oauthFactory = deps.oauthFlowFactory || (root.ReloginOAuthFlow && root.ReloginOAuthFlow.createOAuthFlow);
+        const qqFactory = deps.qqVerificationFactory || (root.ReloginQQVerificationFlow && root.ReloginQQVerificationFlow.createQQVerificationFlow);
+
+        if (!oauthFactory || !qqFactory) {
+          throw new Error('OAuth/QQ adapter factory is required');
+        }
+
+        const session = await sub2api.login(settings);
+        const oauth = oauthFactory({ chrome: chromeApi, addLog });
+        const qq = qqFactory({ chrome: chromeApi, addLog });
+
+        broadcast('RELOGIN_RUN_STARTED', { summary: { ...summary } });
+
+        for (const account of selectedAccounts) {
+          const result = await runOneAccount({
+            account,
+            settings,
+            session,
+            oauth,
+            qq,
+          });
+
+          summary[result.status] += 1;
+          broadcast('RELOGIN_ACCOUNT_DONE', {
+            account,
+            result,
+            summary: { ...summary },
+          });
+
+          if (result.status === 'stopped') {
+            break;
+          }
+        }
+
+        broadcast('RELOGIN_RUN_DONE', { summary: { ...summary } });
+        return summary;
+      } finally {
+        running = false;
+      }
     }
 
     async function handleMessage(message) {
@@ -466,6 +483,10 @@
 
       if (type === 'SAVE_SETTINGS') {
         return saveSettings(payload);
+      }
+
+      if (type === 'GET_RUN_STATE') {
+        return getRunState();
       }
 
       if (type === 'QUERY_ERROR_ACCOUNTS') {
@@ -530,6 +551,7 @@
 
     return {
       handleMessage,
+      getRunState,
       onBroadcast,
       runSelectedAccounts,
       stop,
