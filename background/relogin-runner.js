@@ -155,7 +155,7 @@
         ? payload.selectedAccounts
         : [];
 
-    return accounts.filter((account) => account && account.selected !== false);
+    return accounts.filter((account) => account && account.selected === true);
   }
 
   function buildCredentials(exchangeData = {}) {

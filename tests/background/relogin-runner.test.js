@@ -158,3 +158,101 @@ test('runSelectedAccounts skips accounts without email and completes selected ac
   assert.equal(broadcasts.at(-1).type, 'RELOGIN_RUN_DONE');
   assert.deepEqual(broadcasts.at(-1).payload.summary, summary);
 });
+
+test('runSelectedAccounts only processes explicitly selected accounts', async () => {
+  const calls = [];
+  const storage = createMemoryStorage({
+    'relogin.settings': {
+      sub2apiUrl: 'https://sub.example.com',
+      sub2apiEmail: 'admin@example.com',
+      sub2apiPassword: 'secret',
+      qqMailTabId: 987,
+    },
+    'relogin.records': [],
+  });
+  const sub2api = {
+    async login(settings) {
+      calls.push(['login', settings.sub2apiUrl]);
+      return {
+        origin: 'https://sub.example.com',
+        token: 'token-1',
+      };
+    },
+    async generateOpenAiAuthUrl(_session, _options) {
+      calls.push(['generate']);
+      throw new Error('unselected accounts should not start OAuth');
+    },
+    async exchangeCode() {
+      calls.push(['exchange']);
+      throw new Error('unselected accounts should not exchange code');
+    },
+    async applyOAuthCredentials(input) {
+      calls.push(['apply', input.accountId]);
+      throw new Error('unselected accounts should not be written back');
+    },
+  };
+  const oauthFlowFactory = () => ({
+    async openOAuthUrl() {
+      calls.push(['open']);
+      throw new Error('unselected accounts should not open OAuth');
+    },
+    async loginAndReachVerification() {
+      calls.push(['login-oauth']);
+    },
+    async submitLoginCode() {
+      calls.push(['submit']);
+    },
+    async confirmOAuthAndWaitCallback() {
+      calls.push(['confirm']);
+    },
+  });
+  const qqVerificationFactory = () => ({
+    async pollLoginCode() {
+      calls.push(['poll']);
+    },
+  });
+  const broadcasts = [];
+  const runner = createReloginRunner({
+    storage,
+    settingsApi: settingsSchema.createSettingsSchema(),
+    recordsApi,
+    sub2api,
+    oauthFlowFactory,
+    qqVerificationFactory,
+  });
+
+  runner.onBroadcast((type, payload) => {
+    broadcasts.push({ type, payload });
+  });
+
+  const summary = await runner.runSelectedAccounts({
+    accounts: [
+      {
+        id: '1',
+        name: 'OpenAI false@example.com',
+        selected: false,
+      },
+      {
+        id: '2',
+        name: 'OpenAI missing@example.com',
+      },
+    ],
+  });
+
+  assert.deepEqual(summary, {
+    total: 0,
+    success: 0,
+    failed: 0,
+    skipped: 0,
+    stopped: 0,
+  });
+  assert.deepEqual(calls, [
+    ['login', 'https://sub.example.com'],
+  ]);
+  assert.deepEqual(storage.data['relogin.records'], []);
+  assert.equal(broadcasts.some((event) => event.type === 'RELOGIN_ACCOUNT_DONE'), false);
+  assert.equal(broadcasts.at(0).type, 'RELOGIN_RUN_STARTED');
+  assert.deepEqual(broadcasts.at(0).payload.summary, summary);
+  assert.equal(broadcasts.at(-1).type, 'RELOGIN_RUN_DONE');
+  assert.deepEqual(broadcasts.at(-1).payload.summary, summary);
+});
