@@ -194,8 +194,12 @@ test('runSelectedAccounts passes proxy and OAuth timeout settings and waits betw
   };
   const oauthFlowFactory = () => ({
     async openOAuthUrl() { return 123; },
-    async loginAndReachVerification() {},
-    async submitLoginCode() {},
+    async loginAndReachVerification(_tabId, _email, _visibleStep, options) {
+      calls.push(['login-timeout', options.timeoutMs, options.responseTimeoutMs]);
+    },
+    async submitLoginCode(_tabId, _code, _visibleStep, options) {
+      calls.push(['submit-timeout', options.timeoutMs, options.responseTimeoutMs]);
+    },
     async confirmOAuthAndWaitCallback(_tabId, options) {
       calls.push(['confirm-timeout', options.timeoutMs]);
       return { code: 'code-1', state: 'state-1' };
@@ -223,10 +227,14 @@ test('runSelectedAccounts passes proxy and OAuth timeout settings and waits betw
 
   assert.deepEqual(calls, [
     ['generate', 'proxy-a'],
+    ['login-timeout', 12 * 60 * 1000, 12 * 60 * 1000],
+    ['submit-timeout', 12 * 60 * 1000, 12 * 60 * 1000],
     ['confirm-timeout', 12 * 60 * 1000],
     ['apply', '1'],
     ['sleep', 2000],
     ['generate', 'proxy-a'],
+    ['login-timeout', 12 * 60 * 1000, 12 * 60 * 1000],
+    ['submit-timeout', 12 * 60 * 1000, 12 * 60 * 1000],
     ['confirm-timeout', 12 * 60 * 1000],
     ['apply', '2'],
   ]);

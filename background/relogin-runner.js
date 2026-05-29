@@ -338,6 +338,7 @@
       try {
         throwIfStopped();
         addLog(`开始重授权 ${email}`);
+        const oauthFlowTimeoutMs = Math.max(1, Number(settings.oauthTimeoutMinutes) || 30) * 60 * 1000;
         const authOptions = { redirectUri: REDIRECT_URI };
         if (hasValue(settings.sub2apiDefaultProxyName)) {
           authOptions.proxyId = settings.sub2apiDefaultProxyName;
@@ -348,18 +349,24 @@
         const tabId = await oauth.openOAuthUrl(auth.oauthUrl);
 
         throwIfStopped();
-        await oauth.loginAndReachVerification(tabId, email, 7);
+        await oauth.loginAndReachVerification(tabId, email, 7, {
+          timeoutMs: oauthFlowTimeoutMs,
+          responseTimeoutMs: oauthFlowTimeoutMs,
+        });
 
         throwIfStopped();
         const code = await qq.pollLoginCode(settings.qqMailTabId, { visibleStep: 8 });
 
         throwIfStopped();
-        await oauth.submitLoginCode(tabId, code, 8);
+        await oauth.submitLoginCode(tabId, code, 8, {
+          timeoutMs: oauthFlowTimeoutMs,
+          responseTimeoutMs: oauthFlowTimeoutMs,
+        });
 
         throwIfStopped();
         const callback = await oauth.confirmOAuthAndWaitCallback(tabId, {
           expectedState: auth.sub2apiOAuthState,
-          timeoutMs: Math.max(1, Number(settings.oauthTimeoutMinutes) || 30) * 60 * 1000,
+          timeoutMs: oauthFlowTimeoutMs,
           visibleStep: 9,
         });
 

@@ -8,6 +8,13 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createReloginOAuthFlowApi(root) {
   const CALLBACK_PATH = '/auth/callback';
+  const OAUTH_CONTENT_SCRIPT_FILES = [
+    'content/activation-utils.js',
+    'content/utils.js',
+    'content/operation-delay.js',
+    'content/auth-page-recovery.js',
+    'content/signup-page.js',
+  ];
   const DEFAULT_SEND_TIMEOUT_MS = 8000;
   const DEFAULT_RETRY_INTERVAL_MS = 150;
   const DEFAULT_CALLBACK_TIMEOUT_MS = 240000;
@@ -74,7 +81,7 @@
   function isMissingListenerError(error) {
     const message = error && error.message ? error.message : String(error || '');
 
-    return /Receiving end does not exist|Could not establish connection|No listener|message channel closed/i.test(message);
+    return /Receiving end does not exist|Could not establish connection|No listener|message channel(?:\s+is)?\s+closed|back\/forward cache/i.test(message);
   }
 
   function isRetryableMessageError(error) {
@@ -348,8 +355,46 @@
     return chromeApi;
   }
 
+  async function injectOAuthContentScripts(chromeApi, tabId) {
+    if (!chromeApi.scripting || typeof chromeApi.scripting.executeScript !== 'function') {
+      return false;
+    }
+
+    await createChromePromise(chromeApi, (done) => chromeApi.scripting.executeScript({
+      target: { tabId },
+      files: OAUTH_CONTENT_SCRIPT_FILES,
+    }, done));
+
+    return true;
+  }
+
   function createOAuthFlow(deps = {}) {
     const addLog = typeof deps.addLog === 'function' ? deps.addLog : function noop() {};
+    const getSendMessageRetryOptions = (options = {}) => ({
+      ...(deps.sendMessageRetry || {}),
+      ...options,
+    });
+    const sendMessageWithBootstrap = async (chromeApi, tabId, message, options = {}, bootstrapLog) => {
+      try {
+        return await sendMessageWithRetry(chromeApi, tabId, message, options);
+      } catch (error) {
+        if (!isMissingListenerError(error)) {
+          throw error;
+        }
+
+        if (bootstrapLog) {
+          addLog(bootstrapLog);
+        }
+
+        const injected = await injectOAuthContentScripts(chromeApi, tabId);
+        if (!injected) {
+          throw error;
+        }
+
+        await sleep(300);
+        return sendMessageWithRetry(chromeApi, tabId, message, options);
+      }
+    };
 
     async function openOAuthUrl(oauthUrl) {
       const chromeApi = getChrome(deps);
@@ -358,12 +403,12 @@
       return tab && tab.id;
     }
 
-    async function loginAndReachVerification(tabId, accountEmail, visibleStep = 7) {
+    async function loginAndReachVerification(tabId, accountEmail, visibleStep = 7, options = {}) {
       const chromeApi = getChrome(deps);
 
       addLog('正在提交 OpenAI 登录邮箱。');
 
-      await sendMessageWithRetry(
+      await sendMessageWithBootstrap(
         chromeApi,
         tabId,
         {
@@ -377,14 +422,15 @@
             visibleStep,
           },
         },
-        deps.sendMessageRetry,
+        getSendMessageRetryOptions(options),
+        'OpenAI 页面消息通道已失效，正在补注入扩展脚本后重试登录步骤。',
       );
     }
 
-    async function submitLoginCode(tabId, code, visibleStep = 8) {
+    async function submitLoginCode(tabId, code, visibleStep = 8, options = {}) {
       const chromeApi = getChrome(deps);
 
-      await sendMessageWithRetry(
+      await sendMessageWithBootstrap(
         chromeApi,
         tabId,
         {
@@ -396,7 +442,8 @@
             purpose: 'login',
           },
         },
-        deps.sendMessageRetry,
+        getSendMessageRetryOptions(options),
+        'OpenAI 页面消息通道已失效，正在补注入扩展脚本后重试验证码填写步骤。',
       );
     }
 
@@ -404,11 +451,11 @@
       const chromeApi = getChrome(deps);
       const visibleStep = options.visibleStep || 9;
       const retryOptions = {
-        ...(deps.sendMessageRetry || {}),
+        ...getSendMessageRetryOptions(),
         timeoutMs: options.contentTimeoutMs || deps.sendMessageRetry?.timeoutMs || DEFAULT_SEND_TIMEOUT_MS,
         responseTimeoutMs: options.contentResponseTimeoutMs || deps.sendMessageRetry?.responseTimeoutMs || DEFAULT_SEND_TIMEOUT_MS,
       };
-      const locate = await sendMessageWithRetry(
+      const locate = await sendMessageWithBootstrap(
         chromeApi,
         tabId,
         {
@@ -417,6 +464,7 @@
           payload: { visibleStep },
         },
         retryOptions,
+        'OpenAI 授权页消息通道已失效，正在补注入扩展脚本后重试授权确认步骤。',
       );
 
       try {
@@ -424,7 +472,7 @@
         return { strategy: 'debugger', locate };
       } catch (error) {
         addLog(`调试器点击 OAuth 同意按钮失败，改用页面提交：${error.message || error}`);
-        const fallback = await sendMessageWithRetry(
+        const fallback = await sendMessageWithBootstrap(
           chromeApi,
           tabId,
           {
@@ -436,6 +484,7 @@
             },
           },
           retryOptions,
+          'OpenAI 授权页消息通道已失效，正在补注入扩展脚本后重试页面提交。',
         );
 
         return { strategy: 'requestSubmit', locate, fallback };
